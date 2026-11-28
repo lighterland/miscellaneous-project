@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises';
 test('real bundled body worker keeps absent poses unmeasured online and offline',async({page,context})=>{
   const file=(await readdir('dist/assets')).find(name=>/^pose-worker-.*\.js$/.test(name));expect(file).toBeTruthy();
   const violations:string[]=[];context.on('request',request=>{if(new URL(request.url()).origin!=='http://localhost:5174'||!['GET','HEAD'].includes(request.method())||request.postDataBuffer())violations.push(request.url());});
-  await page.goto('/');await expect(page.getByText('Ready offline',{exact:true})).toBeVisible({timeout:30000});
+  await page.goto('/#previous-app');await expect(page.getByText('Ready offline',{exact:true})).toBeVisible({timeout:30000});
   const run=()=>page.evaluate(async file=>{
     const worker=new Worker(`/assets/${file}`);let id=0;
     const send=(message:object,transfer:Transferable[]=[])=>new Promise<any>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Body worker timeout')),30000);worker.onmessage=event=>{clearTimeout(timer);event.data.type==='error'?reject(new Error(event.data.error)):resolve(event.data);};worker.onerror=event=>{clearTimeout(timer);reject(new Error(event.message));};worker.postMessage({...message,id:++id},transfer);});
@@ -18,7 +18,7 @@ test('real bundled body worker keeps absent poses unmeasured online and offline'
 test('real local multiclass hair model returns bounded measurements online and offline without inventing a person count', async ({ page, context }) => {
   const workerFile=(await readdir('dist/assets')).find(file=>/^hair-worker-.*\.js$/.test(file));expect(workerFile).toBeTruthy();
   const violations:string[]=[];context.on('request',request=>{if(new URL(request.url()).origin!=='http://localhost:5174'||!['GET','HEAD'].includes(request.method())||request.postDataBuffer())violations.push(request.url());});
-  await page.goto('/');await expect(page.getByText('Ready offline',{exact:true})).toBeVisible({timeout:30000});
+  await page.goto('/#previous-app');await expect(page.getByText('Ready offline',{exact:true})).toBeVisible({timeout:30000});
   const run=()=>page.evaluate(async file=>{
     const worker=new Worker(`/assets/${file}`);let sequence=0;
     const send=(message:object,transfer:Transferable[]=[])=>new Promise<any>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Segmentation timeout')),30000);worker.onmessage=event=>{clearTimeout(timer);event.data.type==='error'?reject(new Error(event.data.error)):resolve(event.data);};worker.onerror=event=>{clearTimeout(timer);reject(new Error(event.message));};worker.postMessage({...message,id:++sequence},transfer);});
@@ -40,7 +40,7 @@ test('real local face model executes in a worker and reloads offline', async ({ 
   context.on('request', request => {
     if (new URL(request.url()).origin !== 'http://localhost:5174' || !['GET', 'HEAD'].includes(request.method()) || request.postDataBuffer()) violations.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/#previous-app');
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({ timeout: 30000 });
   const run = () => page.evaluate(async workerFile => {
     const worker = new Worker(`/assets/${workerFile}`);

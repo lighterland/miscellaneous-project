@@ -16,7 +16,7 @@ async function stored(page: Page) {
   });
 }
 async function seedPhotos(page: Page) {
-  await page.goto('/'); await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({timeout:30000});
+  await page.goto('/#previous-app'); await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({timeout:30000});
   await page.getByRole('button', { name: 'Start new session', exact: true }).click(); await page.getByRole('button', { name: 'Finish for now', exact: true }).click(); await page.getByRole('button', { name: 'Back to sessions', exact: true }).click();
   await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>(resolve => { const open = indexedDB.open('akutoo'); open.onsuccess = () => resolve(open.result); });
@@ -52,7 +52,7 @@ test('preferences survive reload and the capture voice control updates the saved
     const Worker = window.Worker; window.Worker = class { constructor(url: string | URL, options?: WorkerOptions) { if (String(url).includes('worker-')) throw new Error('Synthetic unavailable model'); return new Worker(url, options); } } as any;
     speechSynthesis.speak = utterance => { (window as any).spokenInstruction = utterance.text; }; speechSynthesis.cancel = () => undefined;
   });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Voice guidance', exact: true }).check(); await page.getByRole('combobox', { name: 'Units', exact: true }).selectOption('imperial'); await page.getByRole('button', { name: 'Save preferences', exact: true }).click();
   await expect(page.getByText('Preferences saved on this device.', { exact: true })).toBeVisible();
   await capture(page, 'settings-mobile', 390, 844); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

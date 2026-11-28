@@ -32,7 +32,7 @@ async function captures(page: Page, name: string) { for (const [suffix, width, h
     await page.screenshot({ path: `.impeccable/review/${name}-${suffix}.png`, fullPage: true, animations: 'disabled' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 } }
-async function start(page: Page) { await page.goto('/'); await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({ timeout: 30000 }); await page.getByRole('button', { name: 'Start hair session', exact: true }).click(); }
+async function start(page: Page) { await page.goto('/#previous-app'); await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({ timeout: 30000 }); await page.getByRole('button', { name: 'Start hair session', exact: true }).click(); }
 test('separate color suggestions keep manual gray labels and possible cast evidence in local export',async({page,context})=>{
     test.setTimeout(90000);const violations:string[]=[];context.on('request',request=>{if(new URL(request.url()).origin!=='http://localhost:5174'||!['GET','HEAD'].includes(request.method())||request.postDataBuffer())violations.push(request.url());});
     await fixture(page);await start(page);await page.getByRole('button',{name:'Continue',exact:true}).click();

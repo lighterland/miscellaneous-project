@@ -8,7 +8,7 @@ test('local storage survives reload, trial ZIP is valid, and offline shell works
     if (!['http:', 'https:'].includes(new URL(request.url()).protocol)) return;
     if (new URL(request.url()).origin !== 'http://localhost:5174' || !['GET', 'HEAD'].includes(request.method()) || request.postDataBuffer()) violations.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/#previous-app');
   await expect(page.getByRole('heading', { name: 'Your sessions' })).toBeVisible();
   await expect(page.getByText('Ready offline', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Check local storage' }).click();
@@ -34,7 +34,7 @@ test('local storage survives reload, trial ZIP is valid, and offline shell works
 
 test('install manifest and responsive home have no fabricated sessions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/#previous-app');
   await expect(page.getByText('No sessions yet')).toBeVisible();
   const manifest = await (await page.request.get('/manifest.webmanifest')).json();
   expect(manifest.display).toBe('standalone');
@@ -50,7 +50,7 @@ test('persistent storage denial stays explicit and can be retried', async ({ pag
     Object.defineProperty(navigator.storage, 'persisted', { value: async () => false });
     Object.defineProperty(navigator.storage, 'persist', { value: async () => !!(window as any).grantPersistence });
   });
-  await page.goto('/');
+  await page.goto('/#previous-app');
   await expect(page.getByText('Storage is best effort.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Request persistent storage', exact: true }).click();
   await expect(page.getByText('Storage is best effort.', { exact: false })).toBeVisible();

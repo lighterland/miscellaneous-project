@@ -66,7 +66,7 @@ async function importThree(page: Page, second = false) {
 }
 
 test('startup preserves unlinked generated files and reports a missing original without deleting its metadata', async ({ page }) => {
-  await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
+  await fixtures(page); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
   const before = await savedState(page);
   const extra = await page.evaluate(async state => {
     const root = await navigator.storage.getDirectory(), session = await (await root.getDirectoryHandle('sessions')).getDirectoryHandle(state.session.id), thumbs = await root.getDirectoryHandle('thumbs');
@@ -86,8 +86,8 @@ test('startup preserves unlinked generated files and reports a missing original 
 });
 
 test('a stale window cannot delete photos or overwrite progress after another window imports', async ({ page, context }) => {
-  await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
-  const stale = await context.newPage(); await fixtures(stale); await stale.goto('/'); await stale.getByRole('button', { name: 'Review photos', exact: true }).click(); await stale.getByRole('button', { name: 'Photo 1', exact: true }).click();
+  await fixtures(page); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
+  const stale = await context.newPage(); await fixtures(stale); await stale.goto('/#previous-app'); await stale.getByRole('button', { name: 'Review photos', exact: true }).click(); await stale.getByRole('button', { name: 'Photo 1', exact: true }).click();
   await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page, true); const current = await savedState(page);
   await stale.getByRole('button', { name: 'Delete this photo', exact: true }).click(); await stale.getByRole('button', { name: 'Delete permanently', exact: true }).click();
   await expect(stale.getByRole('alert')).toHaveText('This session changed in another window. Go back to sessions and reopen it before changing photos.');
@@ -98,7 +98,7 @@ test('a stale window cannot delete photos or overwrite progress after another wi
 });
 
 test('startup recovery waits for another window to commit a photo before considering its file unused', async ({ page, context }) => {
-  await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
+  await fixtures(page); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
   await page.evaluate(() => { void navigator.locks.request('akutoo-photo-files-v1', async () => { (window as any).holdingFiles = true; await new Promise<void>(resolve => { (window as any).releaseFiles = resolve; }); }); });
   await expect.poll(() => page.evaluate(() => !!(window as any).holdingFiles)).toBe(true);
   const before = await savedState(page), photo = before.photos[0];
@@ -107,7 +107,7 @@ test('startup recovery waits for another window to commit a photo before conside
     const file = await directory.getFileHandle(`${id}.jpg`, { create: true }), writer = await file.createWritable(); await writer.write(new Blob(['synthetic pending file'])); await writer.close();
     return { ...photo, id, opfsPath: `sessions/${photo.sessionId}/${id}.jpg`, thumbPath: undefined };
   }, photo);
-  const opening = await context.newPage(); await opening.goto('/');
+  const opening = await context.newPage(); await opening.goto('/#previous-app');
   await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).pending?.some(lock => lock.name === 'akutoo-photo-files-v1'))).toBe(true);
   await page.evaluate(async photo => {
     const database = await new Promise<IDBDatabase>(resolve => { const req = indexedDB.open('akutoo'); req.onsuccess = () => resolve(req.result); });
@@ -119,7 +119,7 @@ test('startup recovery waits for another window to commit a photo before conside
 });
 
 test('an imported retake replaces only its original and leaves guided slots untouched; unknown pose requires a choice', async ({ page }) => {
-  test.setTimeout(90_000); await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
+  test.setTimeout(90_000); await fixtures(page); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await importThree(page);
   const before = await savedState(page);
   const original = before.photos.find(photo => photo.sourceName === 'front.jpg')!, unknown = before.photos.find(photo => photo.sourceName === 'turn.jpg')!;
   await page.getByRole('button', { name: 'Photo 1', exact: true }).click(); await expect(page.getByRole('combobox', { name: 'Instruction for the new photo', exact: true })).toHaveValue('turn-0');
@@ -145,7 +145,7 @@ test('an imported retake replaces only its original and leaves guided slots unto
 });
 test('gallery import requires ownership, explains failures and saves local EXIF-free photos without advancing scan', async ({ page, context }) => {
   const violations: string[] = []; context.on('request', req => { if (new URL(req.url()).origin !== 'http://localhost:5174' || !['GET','HEAD'].includes(req.method()) || req.postDataBuffer()) violations.push(req.url()); });
-  await fixtures(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
+  await fixtures(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/#previous-app');
   await page.getByRole('button', { name: 'Import photos', exact: true }).click();
   await page.screenshot({ path: '.impeccable/review/import-empty-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 }); await page.screenshot({ path: '.impeccable/review/import-empty-desktop.png', fullPage: true });
@@ -176,7 +176,7 @@ test('gallery import requires ownership, explains failures and saves local EXIF-
   await page.reload(); await expect(page.getByText('4 photos saved', { exact: true })).toBeVisible(); expect(violations).toEqual([]);
 });
 test('failed import commit removes only its new files and can be retried without losing existing photos', async ({ page }) => {
-  await fixtures(page); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await chooseFiles(page);
+  await fixtures(page); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await chooseFiles(page);
   await page.getByRole('checkbox', { name: 'I confirm that every selected photo is of me and I have the right to use it.', exact: true }).check();
   await page.getByRole('button', { name: 'Analyze photos', exact: true }).click(); await page.getByRole('button', { name: 'Add 3 photos to session', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible({ timeout: 30_000 }); const before = await savedState(page);
@@ -192,7 +192,7 @@ test('failed import commit removes only its new files and can be retried without
   await expect(page.getByRole('heading', { name: 'Review', exact: true })).toBeVisible({ timeout: 30_000 }); expect((await savedState(page)).photos).toHaveLength(6);
 });
 test('unavailable analysis leaves decoded imports available only through explicit risky retention', async ({ page }) => {
-  await fixtures(page, true); await page.goto('/'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await chooseFiles(page);
+  await fixtures(page, true); await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Import photos', exact: true }).click(); await chooseFiles(page);
   await page.getByRole('checkbox', { name: 'I confirm that every selected photo is of me and I have the right to use it.', exact: true }).check();
   await page.getByRole('button', { name: 'Analyze photos', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add 0 photos to session', exact: true })).toBeDisabled();

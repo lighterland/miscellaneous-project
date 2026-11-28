@@ -55,7 +55,7 @@ async function injectAnalysis(page: Page, unavailable = false, snapshotPose = fa
   }, { unavailable, snapshotPose });
 }
 async function openCamera(page: Page, guided = false) {
-  await page.goto('/'); await page.getByRole('button', { name: 'Start new session' }).click();
+  await page.goto('/#previous-app'); await page.getByRole('button', { name: 'Start new session' }).click();
   if(!guided){
     // Preserve regression coverage for existing free-sweep sessions. New-mode tests
     // below use the real default session without modifying its progress.
@@ -819,7 +819,7 @@ test.use({userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/1
 test('eye sweep keeps tracking during saving and captures short glances from original pixels',async({page,context})=>{
  test.setTimeout(90000);const violations:string[]=[];
  context.on('request',r=>{if(!['GET','HEAD'].includes(r.method())||r.postDataBuffer()||new URL(r.url()).origin!=='http://localhost:5174')violations.push(r.url());});
- await injectAnalysis(page,false,true);await page.goto('/');await page.getByRole('button',{name:'Start new session'}).click();
+ await injectAnalysis(page,false,true);await page.goto('/#previous-app');await page.getByRole('button',{name:'Start new session'}).click();
  await page.getByRole('button',{name:'Finish for now',exact:true}).click();await page.getByRole('button',{name:'Back to sessions',exact:true}).click();
  await page.evaluate(async()=>{
   const d=await new Promise<IDBDatabase>(resolve=>{const r=indexedDB.open('akutoo');r.onsuccess=()=>resolve(r.result);});

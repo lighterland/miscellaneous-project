@@ -3,9 +3,6 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { useAppState } from './session/store';
 import './style.css';
-// Keep the worker entry in the production graph before guided capture is connected.
-export { AnalysisClient } from './analysis/client';
-export { HairClient } from './hair/client';
 registerSW({ immediate: true,
   onOfflineReady: () => useAppState.setState({ offlineReady: true }),
   onNeedRefresh: () => useAppState.setState({ updateReady: true }),

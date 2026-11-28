@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test';
+import { progressKey } from '../../src/guide/progress';
+
+test('guide restores progress, permits skips and undo, and resets only its own data', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('unrelated-data', 'keep'));
+  await page.getByRole('button', { name: 'Start photo list', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as taken', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Head and shoulders, neutral', exact: true })).toBeFocused();
+  await page.reload();
+  await expect(page.getByText('1 of 24 marked by you', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Head and shoulders, neutral', exact: true })).toBeVisible();
+  await page.getByLabel('Jump to a photo').selectOption('front-1');
+  await page.getByRole('button', { name: 'Marked as taken — undo', exact: true }).click();
+  await expect(page.getByText('0 of 24 marked by you', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark as taken', exact: true }).click();
+  await page.getByRole('button', { name: 'Select & upload', exact: true }).click();
+  await page.getByRole('checkbox').first().check();
+  await page.reload();
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  await page.getByRole('button', { name: 'Reset checklist', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset checklist', exact: true })).toBeFocused();
+  await expect(page.getByRole('checkbox').first()).toBeChecked();
+  await page.getByRole('button', { name: 'Reset checklist', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm reset', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Start photo list', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('unrelated-data'))).toBe('keep');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).completed, progressKey)).toEqual([]);
+});
+
+test('guide works when local storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new DOMException('Blocked', 'SecurityError'); };
+    Storage.prototype.setItem = () => { throw new DOMException('Blocked', 'QuotaExceededError'); };
+  });
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('cannot save your checklist');
+  await page.getByRole('button', { name: 'Start photo list', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as taken', exact: true }).click();
+  await expect(page.getByText('1 of 24 marked by you', { exact: true })).toBeVisible();
+});
+
+test('guide never opens camera, analysis workers or legacy database; previous sessions remain accessible', async ({ page, context }) => {
+  const requests: string[] = [];
+  context.on('request', request => requests.push(request.url()));
+  await page.addInitScript(() => {
+    const audit = { camera: 0, workers: 0, databases: 0 };
+    (window as any).guideAudit = audit;
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (...args: Parameters<IDBFactory['open']>) => { audit.databases++; return open(...args); };
+    navigator.mediaDevices.getUserMedia = async () => { audit.camera++; throw new Error('Guide must not open camera'); };
+    const WorkerClass = window.Worker;
+    window.Worker = class extends WorkerClass { constructor(url: string | URL, options?: WorkerOptions) { audit.workers++; super(url, options); } };
+  });
+  await page.goto('/');
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({ timeout: 90000 });
+  await page.getByRole('button', { name: 'Start photo list', exact: true }).click();
+  await page.getByRole('button', { name: 'Select & upload', exact: true }).click();
+  expect(await page.evaluate(() => (window as any).guideAudit)).toEqual({ camera: 0, workers: 0, databases: 0 });
+  expect(requests.filter(url => /\/(models|wasm)\/|\/(worker|hair-worker|pose-worker)-/.test(url))).toEqual([]);
+  await page.getByRole('link', { name: 'Previous app / saved sessions', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Your sessions', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Start new session', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish for now', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to sessions', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Review photos', exact: true })).toHaveCount(1);
+  await page.getByRole('link', { name: 'Back to photo guide', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset checklist', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm reset', exact: true }).click();
+  await page.getByRole('link', { name: 'Previous app / saved sessions', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Review photos', exact: true })).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Review photos', exact: true })).toHaveCount(1);
+});
+
+test('mobile and desktop guide remain usable, with offline resume', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByText('Ready offline', { exact: true })).toBeVisible({ timeout: 90000 });
+  await page.screenshot({ path: '.impeccable/review/guide-mobile-prepare.png', fullPage: true });
+  await page.getByRole('button', { name: 'Start photo list', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark as taken', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.screenshot({ path: '.impeccable/review/guide-mobile-photo.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Next', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Head and shoulders, neutral', exact: true })).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByLabel('Jump to a photo').selectOption('quarter-1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: '.impeccable/review/guide-small-phone-angle.png', fullPage: true });
+  await page.getByLabel('Jump to a photo').selectOption('wide-3');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: '.impeccable/review/guide-desktop-photo.png', fullPage: true });
+  await page.getByRole('button', { name: 'Select & upload', exact: true }).click();
+  await page.screenshot({ path: '.impeccable/review/guide-desktop-review.png', fullPage: true });
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Choose your best.*Then upload/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to photo list', exact: true }).click();
+  await expect(page.getByText('1 of 24 marked by you', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Full body, facing forward', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
