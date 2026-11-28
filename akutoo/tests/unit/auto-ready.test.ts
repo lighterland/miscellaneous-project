@@ -11,6 +11,9 @@ it('automatically accepts measured eye directions without a shutter, but not abs
 it('can acquire a usable turn while frame-to-frame pose jitters and soft targets are imperfect',()=>{
  expect(autoCaptureReady({...base,velocity:20,faceRatio:.30,expression:.7})).toBe(true);
 });
+it('does not add size and jitter blockers to a recognized usable expression',()=>{
+ expect(autoCaptureReady({...base,shot:{...base.shot,stage:3},velocity:20,faceRatio:.30,expression:1})).toBe(true);
+});
 it('still blocks hard failures, unusable grades, wrong angle, manual shots and wrong requested expressions',()=>{
  expect(autoCaptureReady({...base,quality:{...base.quality,hardFailure:true}})).toBe(false);
  expect(autoCaptureReady({...base,quality:{...base.quality,tier:'D'}})).toBe(false);

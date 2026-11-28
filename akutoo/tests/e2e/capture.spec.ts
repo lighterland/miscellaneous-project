@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import {s} from '../../src/i18n/strings.en';
 import { shots } from '../../src/session/shotlist';
 import { readFile } from 'node:fs/promises';
 import { unzipSync, strFromU8 } from 'fflate';
@@ -310,6 +311,7 @@ test('all 28 guided shots can be completed with saved photos in under 15 minutes
     // The full-scan fixture provides a distinct second neutral sample. The
     // dedicated duplicate test above keeps identical hashes to prove reuse.
     }, { yaw: shot.yaw, pitch: shot.pitch, smile, jaw, expression: shot.expression, hash: shot.id === 'expression-neutral' ? 'ffffffffffffffff' : '0000000000000000' });
+    if(shot.stage===3&&!await page.getByRole('button',{name:'Take photo',exact:true}).isVisible())await page.getByText(s.scanOptions,{exact:true}).click();
     if(shot.direction&&!await page.getByRole('button',{name:'Take photo',exact:true}).isVisible())await page.getByText('Eye scan options',{exact:true}).click();
     await page.getByRole('button', { name: 'Take photo', exact: true }).click();
     await expect.poll(async()=>(await photoInfo(page))?.count,{timeout:15000}).toBe(index+1);
@@ -700,7 +702,7 @@ test('continuous movement collects primary and extra angles without per-angle ho
  };
  const side=(sign:number,end:number)=>Array.from({length:end/5},(_,i)=>({yaw:sign*(i+1)*5,pitch:0}));
  await sweep([...side(-1,50),{yaw:0,pitch:0},...side(1,50),{yaw:0,pitch:0},...[ -5,-10,-15,-20,-25,0,5,10,15,20,25,0].map(pitch=>({yaw:0,pitch}))]);
- await expect(page.getByRole('heading',{name:'Main scan saved',exact:true})).toBeVisible({timeout:10000});
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible({timeout:10000});
  expect((await photoInfo(page))?.count).toBe(9);
  await page.getByRole('button',{name:'Add extra angles',exact:true}).click();
  await sweep([...side(-1,90),{yaw:0,pitch:0},...side(1,90),{yaw:0,pitch:0}]);
@@ -712,7 +714,7 @@ test('guided main scan collects nine angles hands-free with stable cues and a se
  context.on('request',r=>{if(!['GET','HEAD'].includes(r.method())||r.postDataBuffer()||new URL(r.url()).origin!=='http://localhost:5174')violations.push(r.url());});
  await injectAnalysis(page);await page.setViewportSize({width:390,height:844});await openCamera(page,true);
  await expect(page.getByText('1 of 9 angles saved',{exact:true})).toBeVisible({timeout:30000});
- await expect(page.locator('.instruction')).toHaveText('Slowly sweep to your left.');
+ await expect(page.locator('.instruction')).toHaveText(s.scanCues.left);
  for(const [name,width,height]of [['mobile',390,844],['short',375,667],['desktop',1280,900]]as const){
   await page.setViewportSize({width,height});await page.evaluate(()=>scrollTo(0,0));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -722,7 +724,7 @@ test('guided main scan collects nine angles hands-free with stable cues and a se
  // Off-axis primary capture must not move the leftward suggestion to the right.
  await page.evaluate(()=>{(window as any).fixture.pose={yaw:30,pitch:0,roll:0};});
  await expect(page.getByText('2 of 9 angles saved',{exact:true})).toBeVisible({timeout:15000});
- await expect(page.locator('.instruction')).toHaveText('Slowly sweep to your left.');
+ await expect(page.locator('.instruction')).toHaveText(s.scanCues.left);
  await page.evaluate(()=>{(window as any).fixture.pose=null;});
  await expect(page.locator('.scan-example')).toHaveAttribute('data-state','recovering');
  await expect(page.locator('.auto-status')).toHaveAttribute('data-ready','false');
@@ -730,7 +732,7 @@ test('guided main scan collects nine angles hands-free with stable cues and a se
   await page.evaluate(pose=>{(window as any).fixture.pose={...pose,roll:0};},pose);
   await expect.poll(async()=>(await photoInfo(page))?.count,{timeout:15000}).toBe(index+3);
  }
- await expect(page.getByRole('heading',{name:'Main scan saved',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible();
  expect(await photoInfo(page)).toMatchObject({count:9,override:false});
  for(const [name,width,height]of [['mobile',390,844],['desktop',1280,900]]as const){await page.setViewportSize({width,height});await expect(page.locator('.scan-visual')).toBeHidden();await page.screenshot({path:`.impeccable/review/guided-summary-${name}.png`,fullPage:true});}
  await page.getByRole('button',{name:'Add extra angles',exact:true}).click();
@@ -753,8 +755,8 @@ test('guided scan recovery, pause and stalled help preserve saved evidence',asyn
  await expect(page.getByText('Take a break or continue with the photos you have. You can revisit missing angles later.',{exact:true})).toBeVisible({timeout:40000});
  expect(await photoInfo(page)).toMatchObject({id:original!.id,count:1});
  await page.getByRole('button',{name:'Continue with these photos',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Main scan saved',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Continue to expressions',exact:true}).click();
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible();
+ await page.getByRole('button',{name:s.moreExpressions,exact:true}).click();
  await expect(page.getByRole('heading',{name:'Expressions',exact:true})).toBeVisible();
 });
 
@@ -769,14 +771,14 @@ test('extra sweep recovers from untrackable profiles and finishes with honest pa
   await expect(page.getByText(`${count} of 6 angles saved`,{exact:true})).toBeVisible({timeout:15000});
   await page.evaluate(()=>{(window as any).fixture.pose=null;(window as any).fixture.faceCount=0;});
   if(yaw<0){
-   await expect(page.locator('.instruction')).toHaveText('Slowly face the camera so I can find you.');
+   await expect(page.locator('.instruction')).toHaveText(s.faceNotFound);
    await expect(page.locator('.scan-example')).toHaveAttribute('data-motion','still');
    await expect(page.locator('.auto-status')).toHaveAttribute('data-ready','false');
    await expect.poll(()=>page.evaluate(()=>(window as any).vibrations.filter((p:any)=>Array.isArray(p)).length)).toBe(1);
    await page.waitForTimeout(1300);
    await page.screenshot({path:'.impeccable/review/continuous-extra-recovery-mobile.png',fullPage:true});
    await page.evaluate(()=>{(window as any).fixture.pose={yaw:0,pitch:0,roll:0};(window as any).fixture.faceCount=1;});
-   await expect(page.locator('.instruction')).toHaveText('Slowly sweep to your right.');
+   await expect(page.locator('.instruction')).toHaveText(s.scanCues.right);
   }
  }
  await expect(page.getByRole('heading',{name:'Extra scan saved',exact:true})).toBeVisible({timeout:15000});
@@ -799,7 +801,7 @@ test('guided saving never awards progress before durable storage and resumes aft
   (window as any).fixture.pose={yaw:-15,pitch:0,roll:0};
  });
  await expect.poll(()=>page.evaluate(()=>typeof(window as any).rejectWrite)).toBe('function');
- await expect(page.locator('.instruction')).toHaveText('Slowly sweep to your left.');
+ await expect(page.locator('.instruction')).toHaveText(s.scanCues.left);
  await expect(page.getByText('1 of 9 angles saved',{exact:true})).toBeVisible();
  expect(await photoInfo(page)).toMatchObject({count:1});
  await page.evaluate(()=>(window as any).rejectWrite());
@@ -875,7 +877,7 @@ test('all four eye directions capture automatically and reject an unmeasured fin
  }
  const evidence=await page.evaluate(async()=>{const d=await new Promise<IDBDatabase>(resolve=>{const r=indexedDB.open('akutoo');r.onsuccess=()=>resolve(r.result);});const photos=await new Promise<any[]>(resolve=>{const r=d.transaction('photos').objectStore('photos').getAll();r.onsuccess=()=>resolve(r.result);});d.close();return photos.filter(p=>p.shotId.startsWith('gaze-')).map(p=>({trigger:p.captureTrigger,requested:p.direction,measured:p.gaze.direction}));});
  expect(evidence).toHaveLength(4);for(const item of evidence){expect(item.trigger).toBe('automatic');expect(item.measured).toBe(item.requested);}
- expect((await page.evaluate(()=>(window as any).vibrations)).filter((p:any)=>p===25).length).toBe(4);
+ expect((await page.evaluate(()=>(window as any).vibrations)).filter((p:any)=>p===60).length).toBe(4);
 });
 });
 
@@ -895,4 +897,31 @@ test('pausing a background save clears waiting frames without inventing progress
  expect((await photoInfo(page))?.count).toBe(2);expect(await page.evaluate(()=>(window as any).liveMeasurements)).toBeLessThanOrEqual(paused+1);
  await page.getByRole('button',{name:'Resume',exact:true}).click();
  await expect.poll(async()=>(await photoInfo(page))?.count,{timeout:15000}).toBe(3);
+});
+
+test('optional smile saves naturally and lost tracking never claims multiple faces',async({page})=>{
+ await injectAnalysis(page);await page.setViewportSize({width:390,height:844});await openCamera(page,true);
+ await expect(page.getByText('1 of 9 angles saved',{exact:true})).toBeVisible({timeout:30000});
+ await page.evaluate(()=>{(window as any).fixture.faceCount=0;});
+ await expect(page.locator('.instruction')).toHaveText(s.faceNotFound);
+ await expect(page.locator('.auto-status')).toHaveAttribute('data-ready','false');
+ await page.evaluate(()=>{(window as any).fixture.faceCount=2;});
+ await expect(page.locator('.instruction')).toHaveText(s.fix.face);
+ await page.evaluate(()=>{(window as any).fixture.faceCount=1;});
+ await page.getByRole('button',{name:s.scanFinish,exact:true}).click();
+ await page.getByRole('button',{name:s.addSmile,exact:true}).click();
+ await expect(page.getByRole('heading',{name:s.smileTitle,exact:true})).toBeVisible();
+ await page.evaluate(()=>{(window as any).fixture.blendshapes={mouthSmileLeft:.7,mouthSmileRight:.7,jawOpen:.2,browInnerUp:0};(window as any).fixture.stillBlendshapes={};});
+ await page.waitForTimeout(1500);expect((await photoInfo(page))?.count).toBe(1);
+ await page.evaluate(()=>{delete (window as any).fixture.stillBlendshapes;});
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible({timeout:15000});
+ expect((await photoInfo(page))?.count).toBe(2);
+ await page.getByRole('button',{name:s.addEyes,exact:true}).click();
+ await expect(page.getByText(s.gentleGaze)).toBeVisible();
+ await page.getByRole('button',{name:s.supplementDone,exact:true}).click();
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible();
+ await page.getByText(s.testFeedback,{exact:true}).click();
+ await page.evaluate(()=>Object.defineProperty(navigator,'vibrate',{configurable:true,value:()=>false}));
+ await page.getByRole('button',{name:s.testFeedback,exact:true}).click();
+ await expect(page.getByText(s.feedbackRejected)).toBeVisible();
 });

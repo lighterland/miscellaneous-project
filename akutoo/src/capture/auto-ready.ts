@@ -7,5 +7,5 @@ export function autoCaptureReady({shot,pose,quality,velocity,faceRatio,expressio
  // Face size and neutral expression are scored soft targets, not extra hard gates.
  // The existing target window must still hold for 500 ms; JPEG grading checks blur.
  const turn=shot.stage<=2&&!shot.detail;
- return !quality.hardFailure&&quality.tier!=='D'&&!!near&&!shot.manual&&(shot.direction?measuredGaze(blendshapes)===shot.direction:turn||(velocity<8&&faceRatio>=.35&&expression>=.8));
+ return !quality.hardFailure&&quality.tier!=='D'&&!!near&&!shot.manual&&(shot.direction?measuredGaze(blendshapes)===shot.direction:turn||(shot.stage===3?expression>=.8:velocity<8&&faceRatio>=.35&&expression>=.8));
 }

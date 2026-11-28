@@ -1,8 +1,10 @@
 import {advanceGuided,guidedActive,type GuidedScan} from './guided-scan';
 import {sweepActive,nextSweepIndex,gazeSweepActive,nextGazeIndex} from './free-sweep';
 import { shots } from './shotlist';
+import {advanceSupplement,finishSupplement,type Supplement} from './supplements';
 import { initialAttempts, nextSlot, recordFailure, resetCause, type Attempts, type Cause } from './attempts';
 export interface Progress {
+  supplement?:Supplement;
   shotlistVersion?: 2 | 3; freeSweep?:boolean; guidedScan?:GuidedScan;
   index: number; completed: string[]; missed: string[]; revisiting: boolean; revisitQueue: number[];
   attempts: Attempts; savedIds: string[]; skipped: Record<string, string>;
@@ -33,6 +35,7 @@ export function advanceSlot(p: Progress, reason?: string, plan: readonly { id: s
   const next = { ...p, index: p.revisiting ? queue[0] ?? plan.length : p.index + 1, revisitQueue: queue,
     missed: id && reason ? [...new Set([...p.missed, id])] : p.missed,
     skipped: id && reason ? { ...p.skipped, [id]: reason } : p.skipped, attempts: nextSlot(p.attempts) };
+  if(p.supplement&&plan===shots&&!p.revisiting)return reason&&p.supplement==='smile'?finishSupplement(next):advanceSupplement(next);
   if(guidedActive(p)&&plan===shots)return advanceGuided(next);
   if(gazeSweepActive(p)&&plan===shots)return {...next,index:nextGazeIndex(next)};
   return sweepActive(p)&&plan===shots?{...next,index:nextSweepIndex(next)}:next;

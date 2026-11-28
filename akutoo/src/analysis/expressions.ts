@@ -1,4 +1,7 @@
 export type Expression = 'neutral' | 'closed-smile' | 'toothy-smile' | 'laugh' | 'surprise' | 'smirk';
+export function expressionDetected(values:Record<string,number>,target:Expression):boolean {
+ return ['mouthSmileLeft','mouthSmileRight','jawOpen','browInnerUp'].every(k=>Number.isFinite(values[k])&&values[k]>=0&&values[k]<=1)&&expressionMatch(values,target)>=.8;
+}
 export function expressionMatch(values: Record<string, number>, target: Expression): number {
   const score = (key: string) => Math.max(0, Math.min(1, values[key] ?? 0));
   const left = score('mouthSmileLeft'), right = score('mouthSmileRight');

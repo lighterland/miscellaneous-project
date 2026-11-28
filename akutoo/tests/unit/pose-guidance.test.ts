@@ -5,6 +5,10 @@ const quality={score:64,tier:'C' as const,hardFailure:false,reason:null};
 const target=shots[1];
 const cue=(yaw:number,pitch=0,extra={})=>poseGuidance({shot:target,pose:{yaw,pitch,roll:0},quality,faceRatio:.5,expression:1,velocity:0,ready:false,...extra});
 describe('actionable pose feedback without changing capture acceptance',()=>{
+ it('distinguishes losing a profile from detecting multiple faces',()=>{
+  expect(cue(0,0,{pose:null,faceCount:0,quality:{...quality,hardFailure:true,reason:'face'}})).toBe('tracking');
+  expect(cue(0,0,{faceCount:2,quality:{...quality,hardFailure:true,reason:'face'}})).toBe('face');
+ });
  it('does not tell an aligned gaze user to move closer when distance is not a capture blocker',()=>{
   expect(cue(0,0,{shot:shots.find(s=>s.id==='gaze-left')!,faceRatio:.3})).toBe('expression');
  });

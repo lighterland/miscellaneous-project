@@ -5,7 +5,8 @@ import {autoCaptureReady} from './auto-ready';
 import {poseGuidance, type PoseCue} from './pose-guidance';
 import { AnalysisClient } from '../analysis/client';
 import type { AnalysisResult } from '../analysis/protocol';
-import { expressionMatch } from '../analysis/expressions';
+import { expressionMatch,expressionDetected } from '../analysis/expressions';
+import {startSupplement,finishSupplement,selectExpressionShot,type Supplement} from '../session/supplements';
 import {measuredGaze} from '../analysis/gaze';
 import { poseBin } from '../analysis/metrics';
 import { calibrate, evaluateQuality, type QualityResult } from '../gates/quality';
@@ -65,12 +66,13 @@ export class CaptureController {
       this.state.autoReady=false;this.state.holdProgress=0;this.state.poseCue=null;
     }
     const guided=!this.state.retakeFinished&&!this.state.session.details?.active&&!this.state.session.retakePhotoId&&guidedActive(this.progress);
-    this.state.scan=guided?scanFeedback(this.progress,this.state.result?.pose??null,this.state.autoReady,this.state.busy):null;
+    this.state.scan=guided?scanFeedback(this.progress,this.state.result?.measurements?.faceCount===1?this.state.result.pose:null,this.state.autoReady,this.state.busy):null;
     if(!this.disposed)this.changed({...this.state});
   }
   private get plan() { return capturePlan(this.state.session); }
   private get continuous() {return guidedActive(this.progress)&&this.progress.guidedScan?.group!=='summary'&&!this.state.session.details?.active&&!this.state.session.retakePhotoId;}
   private get eyeScan() {return gazeSweepActive(this.progress)&&!this.state.session.details?.active&&!this.state.session.retakePhotoId;}
+  private get expressionScan(){return this.shot?.stage===3&&!this.progress.revisiting&&!this.state.session.details?.active&&!this.state.session.retakePhotoId;}
   private clearFrames(){if(this.frames)this.frames.best.canvas.width=0;this.frames=null;this.queued.clear();this.lostSince=null;this.lastSweepYaw=0;}
   private get progress() { return captureProgress(this.state.session); }
   private set progress(value) { if (this.state.session.details?.active) this.state.session.details.progress = value; else this.state.session.progress = value; }
@@ -128,7 +130,7 @@ export class CaptureController {
     try {
       this.state.autoReady=false;this.state.holdProgress=0;this.state.poseCue=null;
       // Keep the exact analyzed pixels; a later exposure may be another pose.
-      if((this.continuous||this.eyeScan)&&this.baseline)sampled=this.camera.frame();
+      if((this.continuous||this.eyeScan||this.expressionScan)&&this.baseline)sampled=this.camera.frame();
       const result = await this.measure(sampled??this.video);
       if (generation !== this.generation) return;
       if(this.state.countdown!==null||this.state.paused||this.state.pending||(this.state.busy&&!this.processing)){this.schedule(generation);return;}
@@ -140,7 +142,7 @@ export class CaptureController {
       if (!this.baseline) {
         this.calibration = calibrationSample(this.calibration, now, m.faceCount === 1 && m.clipped <= .1 && (this.shot.detail || Math.abs(result.pose?.yaw ?? 90) <= 10) ? m : null);
         this.state.seconds = Math.max(0, Math.ceil((5000 - (now - (this.calibration.began ?? now))) / 1000));
-        this.state.message = m.faceCount === 1 ? this.shot.detail ? s.detailReference : s.calibrating : s.fix.face;
+        this.state.message = m.faceCount === 1 ? this.shot.detail ? s.detailReference : s.calibrating : m.faceCount===0?s.faceNotFound:s.fix.face;
         if (this.calibration.began !== null && now - this.calibration.began >= 5000) {
           this.baseline = calibrate(this.calibration.values.map(value => ({ ...m, ...value }))) ?? undefined;
           await this.persist();
@@ -158,10 +160,10 @@ export class CaptureController {
         const velocity = pose && this.previousPose ? Math.hypot(pose.yaw - this.previousPose.yaw, pose.pitch - this.previousPose.pitch) * 1000 / Math.max(1, now - this.previousPose.time) : Infinity;
         this.previousPose = pose ? { ...pose, time: now } : null;
         const ready = autoCaptureReady({shot:this.shot,pose,quality,velocity,faceRatio:m.faceRatio,expression:expressionMatch(result.blendshapes,this.shot.expression),blendshapes:result.blendshapes});
-        this.state.poseCue=poseGuidance({shot:this.shot,pose,quality,faceRatio:m.faceRatio,expression:expressionMatch(result.blendshapes,this.shot.expression),velocity,ready});
+        this.state.poseCue=poseGuidance({shot:this.shot,pose,quality,faceRatio:m.faceRatio,expression:expressionMatch(result.blendshapes,this.shot.expression),velocity,ready,faceCount:m.faceCount});
         this.hold = startHold(this.hold, ready, now);
         this.state.autoReady=ready;this.state.holdProgress=this.hold===null?0:Math.min(1,(now-this.hold)/500);
-        this.state.message = quality.reason ? s.fix[quality.reason] : ready ? s.holdStill : s.shotInstruction(this.shot);
+        this.state.message = quality.reason==='face'&&m.faceCount===0?s.faceNotFound:quality.reason ? s.fix[quality.reason] : ready ? s.holdStill : s.shotInstruction(this.shot);
         if (readyToCapture(this.hold, now, this.lastCapture)) { await this.capture(false); }
       }
       this.emit();
@@ -174,20 +176,20 @@ export class CaptureController {
     // A save owns persisted progress. Live tracking may collect pixels, but must
     // not race its revision or move its target slot while that transaction runs.
     if(!this.processing&&this.continuous){
-    if(result.pose){this.lastSweepYaw=result.pose.yaw;this.lostSince=null;}
+    if(result.pose&&result.measurements?.faceCount===1){this.lastSweepYaw=result.pose.yaw;this.lostSince=null;}
     else {
       this.lostSince??=performance.now();
       // An interaction grace period, not a relaxed photo gate.
       if(performance.now()-this.lostSince>=1000)this.progress=deferUntrackedSide(this.progress,this.lastSweepYaw);
     }
-    this.progress=updateGuide(this.progress,result.pose);
+    this.progress=updateGuide(this.progress,result.measurements?.faceCount===1?result.pose:null);
     if(previousGuide!==this.progress.guidedScan)await this.persist();
     }
     if(generation!==this.generation||this.state.paused||(this.state.busy&&!this.processing)||this.state.countdown!==null){canvas.width=0;return;}
     const reserved=[...this.queued.indices(),...(this.savingIndex===null?[]:[this.savingIndex])];
     const selection={...this.progress,completed:[...this.progress.completed,...reserved.map(index=>this.plan[index].id)]};
     const gaze=measuredGaze(result.blendshapes);
-    const index=selectSweepShot(selection,result.pose,gaze);
+    const index=this.expressionScan?selectExpressionShot(selection,result.pose,result.blendshapes):selectSweepShot(selection,result.pose,gaze);
     const target=index===null?this.shot:this.plan[index];
     const quality=target?this.grade(result,target):{score:0,tier:'D' as const,hardFailure:true,reason:'invalid' as const};
     this.state.quality=quality;
@@ -211,7 +213,7 @@ export class CaptureController {
     try{
       while(generation===this.generation&&!this.state.paused&&this.state.running&&!this.state.pending){
         const frame=this.queued.take();if(!frame)break;
-        if(this.eyeScan&&this.progress.attempts.slotAttempts>0&&frame.index!==this.progress.index){frame.canvas.width=0;continue;}
+        if((this.eyeScan||this.expressionScan)&&this.progress.attempts.slotAttempts>0&&frame.index!==this.progress.index){frame.canvas.width=0;continue;}
         const id=this.plan[frame.index].id;
         if(this.progress.completed.includes(id)||this.progress.missed.includes(id)){frame.canvas.width=0;continue;}
         this.savingIndex=frame.index;this.progress={...this.progress,index:frame.index};
@@ -281,6 +283,7 @@ export class CaptureController {
       const thumb = await jpeg(thumbnail(best.canvas));
       interrupted();
       // Check the final selected JPEG, including a sensor still if one replaced it.
+      if(!manual&&shot.stage===3&&(!measuredTarget(shot,best.result?.pose??null)||!expressionDetected(best.result?.blendshapes??{},shot.expression))){this.state.message=s.shotInstruction(shot);return;}
       if(!manual&&shot.direction&&(!measuredTarget(shot,best.result?.pose??null)||measuredGaze(best.result?.blendshapes??{})!==shot.direction)){
         this.state.message=s.shotInstruction(shot);return;
       }
@@ -389,6 +392,15 @@ export class CaptureController {
     if(this.state.busy||this.state.pending||this.state.session.details?.active||this.state.session.retakePhotoId)return;
     this.cancelCountdown();this.hold=null;this.previousPose=null;this.progress=chooseScanGroup(this.progress,group);
     this.state.paused=false;this.activeWithoutSave=0;this.lastActiveTick=null;this.state.stall='none';await this.persist();
+  }
+  async chooseSupplement(kind:Supplement){
+    if(this.state.busy||this.state.pending||this.state.session.details?.active||this.state.session.retakePhotoId)return;
+    this.cancelCountdown();this.hold=null;this.previousPose=null;this.progress=startSupplement(this.progress,kind);
+    this.state.paused=false;this.activeWithoutSave=0;this.lastActiveTick=null;this.state.stall='none';await this.persist();
+  }
+  async finishSupplement(){
+    if(this.state.busy||this.state.pending||this.state.session.details?.active||this.state.session.retakePhotoId)return;
+    this.cancelCountdown();this.hold=null;this.progress=finishSupplement(this.progress);this.state.paused=false;await this.persist();
   }
   async enableFreeSweep(){if(this.state.busy||this.state.pending||this.state.session.retakePhotoId||this.state.session.details?.active)return;this.progress=beginGuidedScan({...this.progress,freeSweep:true});await this.persist();}
   async finishFreeSweep(){if(this.state.busy||this.state.pending||this.state.session.retakePhotoId||this.state.session.details?.active)return;this.cancelCountdown();this.hold=null;this.progress=guidedActive(this.progress)?chooseScanGroup(this.progress,'summary'):finishSweep(this.progress);await this.persist();}
