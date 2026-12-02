@@ -1,6 +1,7 @@
 import type {AnalysisResult} from '../analysis/protocol';
 import type {Shot} from '../session/shotlist';
 import {s} from '../i18n/strings.en';
+import {FaceExample} from './FaceExample';
 
 export function PoseGuide({shot,pose,mirror,ready}:{ready:boolean;shot:Shot;pose:AnalysisResult['pose'];mirror:boolean}) {
   // A camera-facing schematic; mirror it with the selfie preview, never its labels.
@@ -10,7 +11,7 @@ export function PoseGuide({shot,pose,mirror,ready}:{ready:boolean;shot:Shot;pose
   const axis=shot.pitch?'pitch':'yaw';
   const position=(value:number)=>12+((!mirror&&axis==='yaw'?-value:value)+90)/180*176;
   return <div className={ready?'pose-guide is-ready':'pose-guide'}>
-    <svg viewBox="0 0 100 108" role="img" aria-label={s.poseTargetName(shot.yaw,shot.pitch)}>
+    <FaceExample shot={shot} mirror={mirror} fallback={<svg viewBox="0 0 100 108" role="img" aria-label={s.poseTargetName(shot.yaw,shot.pitch)}>
       <g transform={mirror?'translate(100 0) scale(-1 1)':undefined} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <path d="M16 103 Q18 82 37 82 L39 73 M84 103 Q82 82 63 82 L61 73"/>
         <ellipse cx="50" cy="45" rx={width} ry="33"/>
@@ -21,7 +22,7 @@ export function PoseGuide({shot,pose,mirror,ready}:{ready:boolean;shot:Shot;pose
         {shot.yaw!==0&&<path d={nose>0?'M68 9 H90 l-6 -5 M90 9 l-6 5':'M32 9 H10 l6 -5 M10 9 l6 5'} stroke="#ff7a2f"/>}
         {shot.pitch!==0&&<path d={shot.pitch<0?'M90 63 V28 l-5 6 M90 28 l5 6':'M90 28 V63 l-5 -6 M90 63 l5 -6'} stroke="#ff7a2f"/>}
       </g>
-    </svg>
+    </svg>}/>
     <svg className="pose-meter" viewBox="0 0 200 32" role="img" aria-label={shot.manual?s.manualHint:s.poseFollow}>
       <path d="M12 16 H188" stroke="#c9bfdc" strokeWidth="2"/>
       <circle cx={position(shot[axis])} cy="16" r="7" fill="#14101f" stroke={ready?'#b9efc6':'#ff7a2f'} strokeWidth="3"/>

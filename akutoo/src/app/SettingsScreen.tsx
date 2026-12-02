@@ -1,4 +1,5 @@
 import {GuidanceVoicePicker} from './GuidanceVoicePicker';
+import {FaceAudioPicker} from './FaceAudioPicker';
 import { useEffect, useState } from 'react';
 import { s } from '../i18n/strings.en';
 import { db } from '../storage/db';
@@ -36,6 +37,7 @@ export function SettingsScreen({ onBack }: { onBack: (state: { deleted: boolean;
     <section aria-label={s.preferenceTitle} className="settings-options">
       <label className="settings-row"><span><strong>{s.voiceGuidance}</strong><span>{s.voiceGuidanceHelp}</span></span><input type="checkbox" aria-label={s.voiceGuidance} checked={values.voice} disabled={!loaded || busy || pending} onChange={event => setValues({ ...values, voice: event.target.checked })}/></label>
       <label className="settings-row"><span><strong>{s.units}</strong><span>{s.unitsHelp}</span></span><select aria-label={s.units} value={values.units} disabled={!loaded || busy || pending} onChange={event => setValues({ ...values, units: event.target.value as Preferences['units'] })}><option value="metric">{s.metric}</option><option value="imperial">{s.imperial}</option></select></label>
+      <FaceAudioPicker value={values.voiceMode} onChange={voiceMode=>setValues({...values,voiceMode})} disabled={!loaded||busy||pending}/>
       <GuidanceVoicePicker value={values.voiceURI} onChange={voiceURI=>setValues({...values,voiceURI})} disabled={!loaded||busy||pending}/>
       <details className="settings-thresholds"><summary>{s.advancedThresholds}</summary><p>{s.thresholdsDeferred}</p></details>
       <button className="primary" disabled={!loaded || busy || pending} onClick={() => void save()}>{s.saveSettings}</button>

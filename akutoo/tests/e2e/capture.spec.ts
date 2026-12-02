@@ -918,10 +918,10 @@ test('optional smile saves naturally and lost tracking never claims multiple fac
  expect((await photoInfo(page))?.count).toBe(2);
  await page.getByRole('button',{name:s.addEyes,exact:true}).click();
  await expect(page.getByText(s.gentleGaze)).toBeVisible();
- await page.getByRole('button',{name:s.supplementDone,exact:true}).click();
- await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible();
- await page.getByText(s.testFeedback,{exact:true}).click();
+ await page.locator('summary').filter({hasText:s.testFeedback}).click();
  await page.evaluate(()=>Object.defineProperty(navigator,'vibrate',{configurable:true,value:()=>false}));
  await page.getByRole('button',{name:s.testFeedback,exact:true}).click();
  await expect(page.getByText(s.feedbackRejected)).toBeVisible();
+ await page.getByRole('button',{name:s.supplementDone,exact:true}).click();
+ await expect(page.getByRole('heading',{name:s.scanSummary,exact:true})).toBeVisible();
 });

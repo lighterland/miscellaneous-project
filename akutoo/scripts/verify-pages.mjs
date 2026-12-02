@@ -3,7 +3,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
 import {chromium} from '@playwright/test';
 const root=resolve('dist'),prefix='/miscellaneous-project/akutoo/';
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.woff2':'font/woff2'};
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.woff2':'font/woff2'};
 let server;const live=process.env.AKUTOO_LIVE_URL;
 if(!live){server=createServer(async(req,res)=>{try{const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(!path.startsWith(prefix)){res.writeHead(404);res.end();return;}const file=resolve(root,path.slice(prefix.length)||'index.html');if(!file.startsWith(root+sep)){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',mime[extname(file)]??'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});await new Promise(resolve=>server.listen(5188,'127.0.0.1',resolve));}
 const url=new URL(live??`http://127.0.0.1:5188${prefix}`);if(!url.pathname.endsWith('/'))throw new Error('Trailing slash required');

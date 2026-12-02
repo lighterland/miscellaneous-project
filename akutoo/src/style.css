@@ -371,10 +371,25 @@ select { min-height: 48px; border-radius: 12px; border: 1px solid #857a9c; color
 @media(max-height:720px) { .eye-screen .camera-frame { height:230px; }.eye-screen .instruction { font-size:20px;min-height:52px;margin:8px 0; }.eye-screen .capture-heading h1 { font-size:25px; } }
 
 /* Continuous scan: movement example beside the face, never covering it. */
-.guided-screen .scan-visual { display:grid;grid-template-columns:minmax(0,1.45fr) minmax(110px,.8fr);gap:12px;align-items:center; }
+.guided-screen .scan-visual { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(140px,1fr);gap:12px;align-items:center; }
 .guided-screen .scan-example { position:static;width:100%;max-width:none;padding:8px 4px;border:0;background:transparent; }
 .guided-screen .scan-example svg { max-height:210px; }
 .guided-screen .scan-example[data-state=collecting] { color:#b9efc6; }
+.face-example img { display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:12px; }
+.face-example>span { display:block;font-size:12px;line-height:1.4;margin-top:8px;color:#d4cbdf; }
+.guided-screen .scan-example .example-direction { height:32px;max-height:32px;color:#ff9b64; }
+.scan-example[data-motion=moving] .example-direction path { stroke-dasharray:100;animation:example-direction 3s ease-in-out infinite; }
+@keyframes example-direction { 0% {stroke-dashoffset:95;} 60%,100% {stroke-dashoffset:0;} }
+.face-instruction-example { min-width:0;text-align:center; }
+.face-instruction-example p { font-size:14px;line-height:1.5;margin:10px 0;color:#f4f1fb; }
+.eye-screen .scan-visual,.expression-screen .scan-visual { display:grid;grid-template-columns:minmax(0,1.3fr) minmax(140px,1fr);gap:12px;align-items:center; }
+.pose-guide .face-example { max-width:110px; }.pose-guide .face-example>span { font-size:10px; }
+.supplement-options { display:grid;gap:8px; }.supplement-saved { display:flex;align-items:center;gap:10px;color:#b9efc6;min-height:48px;margin:0; }
+.supplement-saved svg { width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2; }
+.supplement-review p { font-size:14px;line-height:1.5;margin:8px 0;color:#d4cbdf; }
+.face-audio-picker { margin:20px 0; }.face-audio-picker p { max-width:60ch;line-height:1.5; }
+@media(min-width:900px) { .eye-screen .scan-visual,.expression-screen .scan-visual { grid-template-columns:380px 260px;gap:32px; } }
+@media(prefers-reduced-motion:reduce) { .scan-example[data-motion=moving] .example-direction path {animation:none;stroke-dashoffset:0;} }
 .guided-screen .camera-frame { height:clamp(220px,36svh,350px);border-radius:16px; }
 .guided-screen .scan-example[data-motion=moving] .demo-features,.guided-screen .scan-example[data-motion=moving] .demo-outline { animation-duration:5s; }
 .scan-journey { display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0 12px;font-size:12px;color:#c9bfdc; }
